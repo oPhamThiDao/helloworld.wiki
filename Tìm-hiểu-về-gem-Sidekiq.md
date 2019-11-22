@@ -55,9 +55,10 @@ HardWorker.perform_at(5.minutes.from_now, 'bob', 5)
 bundle exec sidekiq
 ```
 ### Cơ chế - Cấu trúc
-Sidekiq gồm 3 phần chính là Client, Server và Redis.
+_Sidekiq gồm 3 phần chính là Client, Server và Redis._
 
 1. Client
+
 Có nhiệm vụ tạo jobs và hàng đợi. Ví dụ 2 cách để tạo jobs trong ứng dụng của bạn:
 ```
 MyWorker.perform_async(1, 2, 3)
@@ -68,14 +69,49 @@ Hai phương thức này tương đương nhau và tạo một Hash - thông tin
 Lưu ý: Các tham số của worker phải là kiểu dữ liệu JSON đơn giản như number, string, boolean, array, hash. Các object phức tạp của Ruby như Date, Time, các model trong ActiveRecord sẽ không dược serialize một cách chính xác được.
 
 2. Redis
+
 Redis cung cấp lưu trữ dữ liệu cho Sidekiq. Nó chứa tất cả dữ liệu jobs cùng với thời gian chạy và dữ liệu lịch sử để cung cấp thông tin cho giao diện người dùng web của Sidekiq.
 
 3. Server
+
 Server chịu trách nghiệm lấy jobs từ hàng đợi trong Redis để xử lý.
 
 Sử dụng lệnh BRPOP của Redis để lấy jobs: khi có job trong queue thì lấy, queue rỗng sẽ đợi đến khi có job thì lấy tiếp. (https://redis.io/commands/brpop)
 
 Server sẽ khởi động worker và gọi tới method perform với các tham số được truyền tới.
 
+### Các cài đặt nâng cao
+File config/sidekiq.yml
 
+Queue: mặc định Sidekiq sử dụng một hàng đợi duy nhất cho việc xử lý các jobs tên là default => có thể tùy chỉnh để dùng nhiều hàng đợi với các mức ưu tiên khác nhau.
+
+Một số hàng đợi có sẵn của Sidekiq:
+* Scheduled: Hàng đợi này gồm các jobs lập lịch được xếp theo thứ tự thời gian.
+* Retry: Khi một job gặp lỗi, Sidekiq sẽ chuyển job này về hàng đợi Retry.
+* Dead: Hàng đợi này gồm các jobs được coi như đã "chết". Sidekiq sẽ không retry job nào trong hàng đợi này.
+
+Workers: có thể coi worker là một luồng đang xử lý các jobs. Có thể tùy chỉnh các option về queue, retry, backtrace cho một worker.
+
+Xử lý đồng thời: mặc định một tiến trình của Sidekiq tạo 25 luồng.
+
+### Scheduled jobs
+
+Sidekiq cho phép bạn sắp xếp thời gian khi một công việc sẽ được thực hiện. Bạn có thể sử dụng `perform_in(interval, *args)` hoặc `perform_at(timestamp, *args)` chứ không phải sử dụng `perform_async(*args)`
+
+```
+MyWorker.perform_in(3.hours, 'mike', 1)
+MyWorker.perform_at(3.hours.from_now, 'mike', 1)
+```
+
+Điều này rất hữu ích, ví dụ nếu bạn muốn gửi cho người dùng một email 3 giờ sau khi họ đăng ký. Các công việc được lên kế hoạch trong quá khứ được yêu cầu thực hiện ngay lập tức.
+
+Mặc định sidekiq scheduler sẽ kiểm trả các scheduled jobs cách 15s một lần => có thể tùy chỉnh.
+
+**Logic chi tiết:**
+* Có một hàng đợi scheduled queue gồm các scheduled job trong Redis
+* Job tiếp theo được lấy ra là job có thời điểm thực thi <= thời gian hiện tại
+* Lấy job khỏi scheduled queue và đẩy vào queue đang làm việc hiện tại
+* Khi khởi động một Sidekiq process sẽ tạo ra một luồng có Poller thực hiện việc kiểm tra scheduled queue của Redis sau khoảng 15s để lấy ra scheduled job cần thực thi (scheduled job này sẽ được đẩy vào working queue hiện tại)
+
+### Cơ chế cách lấy jobs
 
