@@ -54,7 +54,7 @@ HardWorker.perform_at(5.minutes.from_now, 'bob', 5)
 ```
 bundle exec sidekiq
 ```
-### Cơ chế - Cấu trúc
+### Cấu trúc
 _Sidekiq gồm 3 phần chính là Client, Server và Redis._
 
 1. Client
