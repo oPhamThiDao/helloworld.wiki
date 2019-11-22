@@ -1,5 +1,63 @@
 Trước khi tìm hiểu về hai gem `sidekiq` và `resque`, bạn cần hiểu background jobs là gì?
 
+### Background job là gì?
+
 Đúng như tên gọi `background jobs` - "các công việc phía sau", là những công việc hay tác vụ được xử lý ngoài luồng request-response thông thường trong các ứng dụng web. Nếu task mất nhiều thời gian xử lý hoặc việc hiển thị kết quả xử lý ra màn hình không quan trọng thì nên coi nó như một background job để web có thể phản hồi nhanh hơn. Vậy những công việc nào nên sử dụng background jobs? Hãy cân nhắc khi web app của bạn có những chức năng sau: xử lý ảnh, gửi email, đăng bài tới các trang social, các jobs được lập lịch (scheduled jobs).
 
-Ví dụ: cho background job có thể là tính toán tiền lương cho 1000 nhân viên. Việc tính toán lương cho 1000 nhân viên có thể mất một khoảng thời gian rất dài, nếu không đặt vào background thì có thể sẽ khiến web page bị chết do server đang bận xử lý việc tính toán.
+**Ví dụ**: cho background job có thể là tính toán tiền lương cho 1000 nhân viên. Việc tính toán lương cho 1000 nhân viên có thể mất một khoảng thời gian rất dài, nếu không đặt vào background thì có thể sẽ khiến web page bị chết do server đang bận xử lý việc tính toán.
+
+### Sử dụng background job
+Mặc định Rails cung cấp cho ta Active job và built-in queue process, những process trong queue được lưu vào RAM nên nếu server bị shutdown thì những job chưa hoặc đang thực hiện sẽ bị mất, điều này có thể gây ảnh hưởng tiêu cực đến người dùng và dịch vụ của chúng ta. Chính vì vậy chúng ta nên sử dụng các 3rd-party adapter như Sidekiq, DelayJob, Rescue ... Có nhiều cách để sử dụng background job trong Rails, phổ biến nhất vẫn là Sidekiq, Delay Job và Rescue sử dụng Redis để lưu các queue.
+
+Ở bài viết này mình sẽ giới thiệu với các bạn về Sidekiq, còn Rescue mình sẽ giới thiệu ở bài sau và so sánh điểm khác nhau giữa 2 gem này.
+
+### Giới thiệu về Sidekiq
+* Sidekiq là một full-featured background processing framework cho Ruby. Nó là giải pháp đơn giản và hiệu quả nhất tích hợp với các ứng dụng Rails cần yêu cầu cao về performance.
+
+* Sidekiq sử dụng các luống thread để thực hiện nhiều công việc cùng lúc trong cùng một tiến trình xử lý (đa luồng) và Redis để xử lý nhiều jobs đồng thời. Đây cũng là điểm khác biệt giữa Sidekiq và các backgroud jobs khác.
+
+* Redis được sử dụng để lưu trữ các jobs. Mặc định sidekiq kết nối với Redis server bằng địa chỉ localhost:6379 trong môi trường development.
+
+### Cách cài đặt và sử dụng cơ bản.
+1. Thêm sidekiq tới Gemfile:
+```
+gem 'sidekiq'
+```
+
+2. Tạo một worker trong app/workers để xử lý công việc không đồng bộ:
+
+```
+class HardWorker
+  include Sidekiq::Worker
+
+  def perform(name, count)
+    # do something
+  end
+end
+```
+Các đối số phương thức thực hiện của bạn phải đơn giản, các kiểu cơ bản như Chuỗi, số nguyên, boolean được hỗ trợ bằng JSON. Các đối tượng Ruby phức tạp nó sẽ không hoạt động.
+
+3. Tạo một công việc được xử lý không đồng bộ:
+```
+HardWorker.perform_async('bob', 5)
+```
+Lưu ý rằng `perform` là một instance method, trong khi `perform_async` được gọi là trên lớp.
+
+Bạn cũng có thể tạo một công việc sẽ được xử lý trong tương lai:
+
+```
+HardWorker.perform_in(5.minutes, 'bob', 5)
+HardWorker.perform_at(5.minutes.from_now, 'bob', 5)
+```
+
+4. Chạy sidekiq server
+```
+bundle exec sidekiq
+```
+
+
+
+
+
+
+
