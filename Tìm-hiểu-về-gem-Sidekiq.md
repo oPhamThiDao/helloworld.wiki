@@ -54,10 +54,28 @@ HardWorker.perform_at(5.minutes.from_now, 'bob', 5)
 ```
 bundle exec sidekiq
 ```
+### Cơ chế - Cấu trúc
+Sidekiq gồm 3 phần chính là Client, Server và Redis.
 
+1. Client
+Có nhiệm vụ tạo jobs và hàng đợi. Ví dụ 2 cách để tạo jobs trong ứng dụng của bạn:
+```
+MyWorker.perform_async(1, 2, 3)
+Sidekiq::Client.push('class' => MyWorker, 'args' => [1, 2, 3])  # Lower-level generic API
+```
+Hai phương thức này tương đương nhau và tạo một Hash - thông tin job, sau đó serializer Hash đó thành một chuối JSON và đẩy chuỗi đó vào hàng đợi của Redis. (Một jobs được đẩy vào Redis cò format như thế nào? Các bạn có thể tham khảo tại https://github.com/mperham/sidekiq/wiki/Job-Format)
 
+Lưu ý: Các tham số của worker phải là kiểu dữ liệu JSON đơn giản như number, string, boolean, array, hash. Các object phức tạp của Ruby như Date, Time, các model trong ActiveRecord sẽ không dược serialize một cách chính xác được.
 
+2. Redis
+Redis cung cấp lưu trữ dữ liệu cho Sidekiq. Nó chứa tất cả dữ liệu jobs cùng với thời gian chạy và dữ liệu lịch sử để cung cấp thông tin cho giao diện người dùng web của Sidekiq.
 
+3. Server
+Server chịu trách nghiệm lấy jobs từ hàng đợi trong Redis để xử lý.
+
+Sử dụng lệnh BRPOP của Redis để lấy jobs: khi có job trong queue thì lấy, queue rỗng sẽ đợi đến khi có job thì lấy tiếp. (https://redis.io/commands/brpop)
+
+Server sẽ khởi động worker và gọi tới method perform với các tham số được truyền tới.
 
 
 
