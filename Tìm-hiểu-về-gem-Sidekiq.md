@@ -221,6 +221,8 @@ Sau 6 tháng nếu job này không được xử lý thì Sidekiq sẽ xóa job.
 
 ### Tài liệu tham khảo
 https://github.com/mperham/sidekiq/wiki
+
 https://redis.io/documentation
+
 https://blog.iron.io/every-web-application-needs-background/
 
